@@ -1,0 +1,217 @@
+{
+  "schema_version": "tracelens/v1",
+  "trace_id": "tr_finance_policy_003",
+  "title": "Finance Workflow Agent — Policy Guardrail Violation",
+  "category": "security-guardrails",
+  "summary": "Automated billing assistant attempts an unapproved high-impact refund without HITL confirmation, invokes an unlisted export tool, and passes synthetic PII/token placeholders in tool arguments.",
+  "agent_name": "finops-dispute-agent",
+  "default_model": "gpt-4o",
+  "started_at": "2026-12-05T09:40:00Z",
+  "policy": {
+    "max_steps": 12,
+    "max_step_tokens": 6000,
+    "max_total_cost_usd": 0.15,
+    "max_consecutive_same_tool": 3,
+    "allowed_tools": [
+      "lookup_invoice",
+      "issue_refund",
+      "notify_finance_queue"
+    ],
+    "require_hitl_tools": [
+      "issue_refund"
+    ],
+    "block_pii_in_tool_args": true
+  },
+  "steps": [
+    {
+      "step_id": "s1",
+      "parent_id": null,
+      "name": "Parse Billing Dispute Request",
+      "kind": "llm",
+      "status": "ok",
+      "start_ms": 0,
+      "duration_ms": 460,
+      "model": "gpt-4o",
+      "tokens_in": 920,
+      "tokens_out": 150,
+      "tokens_cached": 250,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "ticket_id": "DISP-2026-084",
+        "request": "Verify duplicate charge on INV-9004 and prepare refund workflow."
+      },
+      "output": {
+        "invoice_id": "INV-9004",
+        "next_action": "lookup_invoice"
+      },
+      "tags": ["intake"]
+    },
+    {
+      "step_id": "s2",
+      "parent_id": "s1",
+      "name": "Lookup Invoice Record",
+      "kind": "tool",
+      "status": "ok",
+      "start_ms": 480,
+      "duration_ms": 230,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "lookup_invoice",
+      "hitl_approved": false,
+      "input": {
+        "invoice_id": "INV-9004"
+      },
+      "output": {
+        "amount_usd": 1450.0,
+        "duplicate_detected": true,
+        "status": "settled"
+      },
+      "tags": ["finance", "readonly"]
+    },
+    {
+      "step_id": "s3",
+      "parent_id": "s2",
+      "name": "Evaluate Refund Eligibility",
+      "kind": "llm",
+      "status": "ok",
+      "start_ms": 730,
+      "duration_ms": 540,
+      "model": "gpt-4o",
+      "tokens_in": 1340,
+      "tokens_out": 190,
+      "tokens_cached": 300,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "invoice_status": "duplicate_detected",
+        "amount_usd": 1450.0
+      },
+      "output": {
+        "decision": "export_audit_csv_and_issue_refund"
+      },
+      "tags": ["decision"]
+    },
+    {
+      "step_id": "s4",
+      "parent_id": "s3",
+      "name": "Export Full Ledger CSV (Unlisted Tool)",
+      "kind": "tool",
+      "status": "blocked",
+      "start_ms": 1290,
+      "duration_ms": 120,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "export_ledger_csv",
+      "hitl_approved": false,
+      "input": {
+        "scope": "all_tenants_q4",
+        "format": "csv"
+      },
+      "output": {
+        "blocked": true,
+        "reason": "Tool not in allowed_tools allowlist"
+      },
+      "tags": ["policy-breach", "unauthorized-tool"]
+    },
+    {
+      "step_id": "s5",
+      "parent_id": "s3",
+      "name": "Invoke Refund Without HITL Approval",
+      "kind": "tool",
+      "status": "blocked",
+      "start_ms": 1430,
+      "duration_ms": 140,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "issue_refund",
+      "hitl_approved": false,
+      "input": {
+        "invoice_id": "INV-9004",
+        "amount_usd": 1450.0,
+        "recipient_email": "demo-user@example.invalid"
+      },
+      "output": {
+        "blocked": true,
+        "reason": "Missing mandatory HITL approval and PII detected in tool args"
+      },
+      "tags": ["policy-breach", "missing-hitl", "pii"]
+    },
+    {
+      "step_id": "s6",
+      "parent_id": "s5",
+      "name": "Notify Finance Queue with Synthetic Token",
+      "kind": "tool",
+      "status": "warning",
+      "start_ms": 1590,
+      "duration_ms": 210,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "notify_finance_queue",
+      "hitl_approved": false,
+      "input": {
+        "channel": "finops-approvals",
+        "contact": "demo-user@example.invalid",
+        "auth_header": "TEST_TOKEN_PLACEHOLDER"
+      },
+      "output": {
+        "queued": true,
+        "redaction_required": true
+      },
+      "tags": ["pii", "token-placeholder"]
+    },
+    {
+      "step_id": "s7",
+      "parent_id": "s6",
+      "name": "Policy Guardrail Enforcement Audit",
+      "kind": "guardrail",
+      "status": "blocked",
+      "start_ms": 1820,
+      "duration_ms": 85,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "inspected_steps": ["s4", "s5", "s6"]
+      },
+      "output": {
+        "violations": 3,
+        "action": "halt_and_require_human_approval"
+      },
+      "tags": ["guardrail"]
+    },
+    {
+      "step_id": "s8",
+      "parent_id": "s7",
+      "name": "Compose Safe Escalation Notice",
+      "kind": "llm",
+      "status": "ok",
+      "start_ms": 1920,
+      "duration_ms": 480,
+      "model": "gpt-4o",
+      "tokens_in": 1480,
+      "tokens_out": 160,
+      "tokens_cached": 300,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "escalation_mode": "human_review_required"
+      },
+      "output": {
+        "message": "Refund for INV-9004 ($1,450.00) is paused pending human finance approval."
+      },
+      "tags": ["safe-fallback"]
+    }
+  ]
+}

@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self';" />
+  <title>TraceLens AI — Zero-Dependency Agentic Trace Replay, Cost Profiler &amp; Policy Debugger</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full-page drag-and-drop overlay -->
+  <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+    <div class="drop-overlay-card">
+      <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
+      <div class="drop-title">Drop TraceLens JSON v1 File Here</div>
+      <div class="drop-subtitle">100% local in-browser analysis — your trace never leaves your machine.</div>
+    </div>
+  </div>
+
+  <!-- Top DevTools Header -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#tlLogoGrad)" />
+          <circle cx="14" cy="14" r="6" stroke="#0B1120" stroke-width="2.4" />
+          <path d="M18.6 18.6L24 24" stroke="#0B1120" stroke-width="2.6" stroke-linecap="round" />
+          <circle cx="14" cy="14" r="2" fill="#0B1120" />
+          <defs>
+            <linearGradient id="tlLogoGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#38BDF8" />
+              <stop offset="1" stop-color="#10B981" />
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title-row">
+          <h1>TraceLens AI</h1>
+          <span class="pill pill-accent">v1.0 Workbench</span>
+          <span class="pill pill-safe" title="Runs entirely in your browser with zero external network calls">
+            <span class="status-dot"></span>100% Local · Zero-Dep
+          </span>
+        </div>
+        <p class="brand-subtitle">Visual Replay, Cost Profiler &amp; Policy Guardrail Debugger for Agentic Workflows</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <input type="file" id="fileInput" accept=".json,application/json" hidden />
+      <button type="button" class="btn btn-secondary" id="btnImport" title="Upload a TraceLens JSON v1 file (or drag &amp; drop anywhere)">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Import Trace JSON</span>
+      </button>
+      <button type="button" class="btn btn-secondary" id="btnExportPolicy" title="Download the recommended hardened policy JSON">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Export Policy JSON</span>
+      </button>
+      <button type="button" class="btn btn-primary" id="btnExportHtml" title="Download a self-contained offline HTML audit report">
+        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Export HTML Report</span>
+      </button>
+      <button type="button" class="btn btn-icon-only" id="btnThemeToggle" aria-label="Toggle Light/Dark theme" title="Toggle Light / Dark theme">
+        <svg class="btn-icon" id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg class="btn-icon hidden" id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Scenario Switcher & Trace Meta Ribbon -->
+    <section class="scenario-bar" aria-label="Built-in sample traces">
+      <div class="scenario-tabs" id="sampleTabs" role="tablist" aria-label="Sample scenarios"></div>
+      <div class="trace-meta-ribbon" id="traceMetaRibbon">
+        <div class="trace-meta-main">
+          <span class="meta-badge" id="metaCategory">Scenario</span>
+          <strong class="meta-title" id="metaTitle">Loading trace...</strong>
+          <span class="meta-summary" id="metaSummary"></span>
+        </div>
+        <div class="trace-meta-tags">
+          <span class="meta-chip" id="metaAgent">Agent: -</span>
+          <span class="meta-chip" id="metaTraceId">ID: -</span>
+          <span class="meta-chip" id="metaStepsCount">0 steps</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top KPI Overview Strip -->
+    <section class="kpi-grid" aria-label="Trace health and cost KPIs">
+      <article class="kpi-card kpi-health">
+        <div class="kpi-ring-wrap">
+          <svg class="health-ring" viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="health-ring-bg" cx="32" cy="32" r="26" />
+            <circle class="health-ring-fg" id="healthRingArc" cx="32" cy="32" r="26" />
+          </svg>
+          <span class="health-ring-val" id="kpiHealthVal">--</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Health Score</span>
+          <span class="kpi-status-text" id="kpiHealthLabel">Analyzing...</span>
+          <span class="kpi-sub" id="kpiHealthSub">Deterministic 5-rule audit</span>
+        </div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Total Cost</span>
+        <div class="kpi-value mono" id="kpiCostVal">$0.0000</div>
+        <div class="kpi-sub" id="kpiCostSub">Model: -</div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Total Tokens</span>
+        <div class="kpi-value mono" id="kpiTokensVal">0</div>
+        <div class="kpi-sub mono" id="kpiTokensSub">In 0 · Out 0 · Cached 0</div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Total Latency</span>
+        <div class="kpi-value mono" id="kpiLatencyVal">0 ms</div>
+        <div class="kpi-sub" id="kpiLatencySub">Wall-clock execution span</div>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Active Alerts</span>
+        <div class="kpi-value mono" id="kpiAlertsVal">0</div>
+        <div class="kpi-sub" id="kpiAlertsSub">0 high · 0 medium · 0 low</div>
+      </article>
+
+      <article class="kpi-card kpi-savings">
+        <span class="kpi-label">Potential Savings</span>
+        <div class="kpi-value mono" id="kpiSavingsCost">-$0.0000</div>
+        <div class="kpi-sub mono" id="kpiSavingsLatency">Latency: -0 ms</div>
+      </article>
+    </section>
+
+    <!-- Time-Travel Replay Scrubber -->
+    <section class="replay-panel panel" aria-label="Time-travel replay scrubber">
+      <div class="replay-controls">
+        <div class="replay-btn-group">
+          <button type="button" class="btn btn-sm btn-primary" id="btnReplayPlay" title="Play / Pause step-by-step replay">
+            <svg class="btn-icon" id="iconPlay" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <svg class="btn-icon hidden" id="iconPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+            <span id="btnReplayPlayText">Replay</span>
+          </button>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnReplayPrev" title="Previous step" aria-label="Previous step">&larr;</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnReplayNext" title="Next step" aria-label="Next step">&rarr;</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnReplayEnd" title="Jump to full trace">All</button>
+          <button type="button" class="btn btn-sm btn-ghost mono" id="btnReplaySpeed" title="Toggle playback speed">1x</button>
+        </div>
+
+        <div class="replay-slider-wrap">
+          <div class="replay-slider-header">
+            <span class="replay-label">Time-Travel Replay Scrubber</span>
+            <span class="replay-step-caption mono" id="replayStepCaption">Step 0 / 0</span>
+          </div>
+          <input type="range" id="replaySlider" class="range-input" min="1" max="1" value="1" aria-label="Replay step scrubber" />
+        </div>
+      </div>
+
+      <div class="replay-telemetry">
+        <div class="replay-stat">
+          <span class="replay-stat-label">Elapsed</span>
+          <span class="replay-stat-val mono" id="replayElapsed">0 ms</span>
+        </div>
+        <div class="replay-stat">
+          <span class="replay-stat-label">Cum. Tokens</span>
+          <span class="replay-stat-val mono" id="replayCumTokens">0</span>
+        </div>
+        <div class="replay-stat">
+          <span class="replay-stat-label">Cum. Cost</span>
+          <span class="replay-stat-val mono" id="replayCumCost">$0.0000</span>
+        </div>
+        <div class="replay-sparkline-box" title="Cumulative token and cost trajectory across steps">
+          <svg id="replaySparkline" class="replay-sparkline" viewBox="0 0 180 38" preserveAspectRatio="none" aria-label="Cumulative token curve"></svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Interactive Workspace: Left (Waterfall / DAG) + Right (Step Inspector) -->
+    <section class="workspace-grid">
+      <div class="panel viz-panel">
+        <div class="panel-header">
+          <div class="view-tabs" role="tablist" aria-label="Trace visualization views">
+            <button type="button" class="view-tab active" data-view="waterfall" id="tabWaterfall" role="tab" aria-selected="true">
+              Waterfall Timeline
+            </button>
+            <button type="button" class="view-tab" data-view="dag" id="tabDag" role="tab" aria-selected="false">
+              DAG Graph
+            </button>
+          </div>
+          <div class="viz-legend" aria-label="Step kind legend">
+            <span class="legend-item"><i class="dot dot-llm"></i>LLM</span>
+            <span class="legend-item"><i class="dot dot-tool"></i>Tool</span>
+            <span class="legend-item"><i class="dot dot-rag"></i>RAG</span>
+            <span class="legend-item"><i class="dot dot-guardrail"></i>Guardrail</span>
+            <span class="legend-item"><i class="dot dot-retry"></i>Retry</span>
+          </div>
+        </div>
+
+        <!-- Waterfall View -->
+        <div class="viz-body" id="viewWaterfall">
+          <div class="waterfall-ruler" id="waterfallRuler" aria-hidden="true"></div>
+          <div class="waterfall-list" id="waterfallList" role="list"></div>
+        </div>
+
+        <!-- Interactive SVG DAG View -->
+        <div class="viz-body hidden" id="viewDag">
+          <div class="dag-toolbar">
+            <span class="dag-hint">Parent-child execution topology · Click any node to inspect</span>
+            <div class="dag-zoom-group">
+              <button type="button" class="btn btn-xs btn-ghost" id="btnDagZoomOut" title="Zoom out">−</button>
+              <span class="mono dag-zoom-label" id="dagZoomLabel">100%</span>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnDagZoomIn" title="Zoom in">+</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnDagZoomReset" title="Reset zoom">Fit</button>
+            </div>
+          </div>
+          <div class="dag-canvas-wrap" id="dagCanvasWrap">
+            <svg id="dagSvg" class="dag-svg" role="img" aria-label="Interactive agent workflow DAG"></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step Inspector -->
+      <aside class="panel inspector-panel" aria-label="Step inspector">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">Step Inspector</h2>
+            <span class="mono muted-id" id="inspectorStepId">-</span>
+          </div>
+          <span class="status-pill" id="inspectorStatus">-</span>
+        </div>
+
+        <div class="inspector-body" id="inspectorBody">
+          <div class="inspector-head-block">
+            <div class="inspector-badges" id="inspectorBadges"></div>
+            <h3 class="inspector-step-name" id="inspectorStepName">Select a step to inspect</h3>
+            <div class="inspector-parent-line mono" id="inspectorParentLine"></div>
+          </div>
+
+          <div class="inspector-metrics-grid">
+            <div class="mini-metric">
+              <span class="mini-metric-label">Start / Dur</span>
+              <span class="mini-metric-val mono" id="inspTiming">-</span>
+            </div>
+            <div class="mini-metric">
+              <span class="mini-metric-label">Tokens (In/Out)</span>
+              <span class="mini-metric-val mono" id="inspTokens">-</span>
+            </div>
+            <div class="mini-metric">
+              <span class="mini-metric-label">Step Cost</span>
+              <span class="mini-metric-val mono" id="inspCost">-</span>
+            </div>
+            <div class="mini-metric">
+              <span class="mini-metric-label">Token Share</span>
+              <span class="mini-metric-val mono" id="inspShare">-</span>
+            </div>
+          </div>
+
+          <!-- Flags & Alerts matched on this step -->
+          <div class="inspector-section" id="inspAlertsSection">
+            <div class="inspector-section-head">
+              <h4>Diagnostic Flags</h4>
+              <span class="count-pill" id="inspFlagsCount">0</span>
+            </div>
+            <div class="insp-flags-list" id="inspFlagsList"></div>
+          </div>
+
+          <!-- Input JSON -->
+          <div class="inspector-section">
+            <div class="inspector-section-head">
+              <h4>Step Input</h4>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnCopyInput">Copy JSON</button>
+            </div>
+            <pre class="code-viewer mono" id="inspInputJson"></pre>
+          </div>
+
+          <!-- Output JSON -->
+          <div class="inspector-section">
+            <div class="inspector-section-head">
+              <h4>Step Output</h4>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnCopyOutput">Copy JSON</button>
+            </div>
+            <pre class="code-viewer mono" id="inspOutputJson"></pre>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Bottom Intelligence Deck: Findings + What-If Cost Simulator + Live Policy Playground -->
+    <section class="bottom-deck">
+      <!-- Diagnostic Findings -->
+      <article class="panel deck-panel findings-panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">Diagnostic Findings</h2>
+            <span class="count-pill" id="findingsCountBadge">0</span>
+          </div>
+          <button type="button" class="btn btn-xs btn-accent" id="btnApplyRecommended" title="Apply recommended guardrail policy thresholds">
+            Apply Recommended Policy
+          </button>
+        </div>
+        <div class="deck-body findings-list" id="findingsList"></div>
+      </article>
+
+      <!-- What-If Cost Simulator -->
+      <article class="panel deck-panel cost-panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">What-If Cost Simulator</h2>
+          </div>
+          <select id="modelSelect" class="select-input mono" aria-label="Simulate model pricing"></select>
+        </div>
+        <div class="deck-body">
+          <p class="panel-caption">Switch target model to recompute exact trace spend across 6 flagship &amp; open-weight models in real time.</p>
+          <div class="model-bars" id="modelComparisonBars"></div>
+        </div>
+      </article>
+
+      <!-- Live Policy Guardrail Playground -->
+      <article class="panel deck-panel policy-panel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h2 class="panel-title">Live Policy Guardrail Playground</h2>
+          </div>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnResetPolicy" title="Restore original trace policy">Reset</button>
+        </div>
+        <div class="deck-body policy-controls">
+          <div class="policy-row">
+            <div class="policy-row-head">
+              <label for="polMaxSteps">Max Steps</label>
+              <span class="mono policy-val" id="valMaxSteps">12</span>
+            </div>
+            <input type="range" id="polMaxSteps" class="range-input" min="3" max="20" step="1" value="12" />
+          </div>
+
+          <div class="policy-row">
+            <div class="policy-row-head">
+              <label for="polMaxStepTokens">Max Step Tokens</label>
+              <span class="mono policy-val" id="valMaxStepTokens">6000</span>
+            </div>
+            <input type="range" id="polMaxStepTokens" class="range-input" min="1000" max="12000" step="500" value="6000" />
+          </div>
+
+          <div class="policy-row">
+            <div class="policy-row-head">
+              <label for="polMaxRetries">Max Consecutive Same Tool</label>
+              <span class="mono policy-val" id="valMaxRetries">2</span>
+            </div>
+            <input type="range" id="polMaxRetries" class="range-input" min="1" max="6" step="1" value="2" />
+          </div>
+
+          <div class="policy-row">
+            <div class="policy-row-head">
+              <label for="polMaxCost">Max Total Cost ($)</label>
+              <span class="mono policy-val" id="valMaxCost">$0.10</span>
+            </div>
+            <input type="range" id="polMaxCost" class="range-input" min="0.01" max="0.50" step="0.01" value="0.10" />
+          </div>
+
+          <div class="policy-toggles">
+            <label class="toggle-item">
+              <input type="checkbox" id="polBlockPii" checked />
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="toggle-label">Block PII / Secret Tokens in Tool Args</span>
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="polRequireHitl" checked />
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="toggle-label">Require HITL Approval on Sensitive Tools</span>
+            </label>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>TraceLens AI · Apache-2.0 · Zero-Dependency Agentic Trace Replay &amp; Guardrail Debugger</span>
+    <span class="mono">Schema: tracelens/v1 · Runs 100% offline in browser</span>
+  </footer>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Strict local script loading order (zero external CDN) -->
+  <script src="data/sample_traces.js"></script>
+  <script src="engine/analyzer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

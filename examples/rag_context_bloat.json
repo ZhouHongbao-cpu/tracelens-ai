@@ -1,0 +1,236 @@
+{
+  "schema_version": "tracelens/v1",
+  "trace_id": "tr_rag_bloat_001",
+  "title": "RAG Support Agent — Context Bloat & Duplicate Retrieval",
+  "category": "rag-optimization",
+  "summary": "Enterprise support agent performs three near-identical vector lookups and appends full unranked documents into downstream LLM prompts, driving context input past 9,400 tokens.",
+  "agent_name": "support-rag-copilot",
+  "default_model": "gpt-4o",
+  "started_at": "2026-12-05T09:10:00Z",
+  "policy": {
+    "max_steps": 12,
+    "max_step_tokens": 6000,
+    "max_total_cost_usd": 0.08,
+    "max_consecutive_same_tool": 3,
+    "allowed_tools": [
+      "kb_vector_search",
+      "ticket_lookup"
+    ],
+    "require_hitl_tools": [],
+    "block_pii_in_tool_args": true
+  },
+  "steps": [
+    {
+      "step_id": "s1",
+      "parent_id": null,
+      "name": "Classify Support Intent",
+      "kind": "llm",
+      "status": "ok",
+      "start_ms": 0,
+      "duration_ms": 420,
+      "model": "gpt-4o",
+      "tokens_in": 680,
+      "tokens_out": 110,
+      "tokens_cached": 200,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "user_question": "Why did our enterprise SSO SAML rotation fail with certificate mismatch?"
+      },
+      "output": {
+        "intent": "sso_saml_troubleshooting",
+        "needs_kb": true
+      },
+      "tags": ["router", "intent"]
+    },
+    {
+      "step_id": "s2",
+      "parent_id": "s1",
+      "name": "Vector Search: SAML Rotation",
+      "kind": "rag",
+      "status": "ok",
+      "start_ms": 430,
+      "duration_ms": 510,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "kb_vector_search",
+      "hitl_approved": false,
+      "input": {
+        "query": "enterprise SSO SAML certificate rotation mismatch error",
+        "top_k": 12
+      },
+      "output": {
+        "hits": 12,
+        "top_score": 0.61,
+        "returned_tokens": 3100
+      },
+      "tags": ["rag", "kb"]
+    },
+    {
+      "step_id": "s3",
+      "parent_id": "s2",
+      "name": "Draft Initial Diagnosis",
+      "kind": "llm",
+      "status": "warning",
+      "start_ms": 950,
+      "duration_ms": 890,
+      "model": "gpt-4o",
+      "tokens_in": 3840,
+      "tokens_out": 240,
+      "tokens_cached": 200,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "prompt_summary": "Conversation + 12 full KB chunks from s2"
+      },
+      "output": {
+        "confidence": 0.58,
+        "action": "retrieve_more_context"
+      },
+      "tags": ["synthesis"]
+    },
+    {
+      "step_id": "s4",
+      "parent_id": "s3",
+      "name": "Vector Search: SAML Cert Retry #1",
+      "kind": "rag",
+      "status": "warning",
+      "start_ms": 1860,
+      "duration_ms": 540,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "kb_vector_search",
+      "hitl_approved": false,
+      "input": {
+        "query": "enterprise SSO SAML certificate mismatch rotation failure",
+        "top_k": 12
+      },
+      "output": {
+        "hits": 12,
+        "top_score": 0.60,
+        "overlap_with_s2_pct": 91.7,
+        "returned_tokens": 3050
+      },
+      "tags": ["rag", "duplicate"]
+    },
+    {
+      "step_id": "s5",
+      "parent_id": "s4",
+      "name": "Vector Search: SAML Cert Retry #2",
+      "kind": "rag",
+      "status": "warning",
+      "start_ms": 2410,
+      "duration_ms": 520,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "kb_vector_search",
+      "hitl_approved": false,
+      "input": {
+        "query": "SSO SAML certificate rotation mismatch troubleshooting",
+        "top_k": 10
+      },
+      "output": {
+        "hits": 10,
+        "top_score": 0.59,
+        "overlap_with_s2_pct": 85.0,
+        "returned_tokens": 2650
+      },
+      "tags": ["rag", "duplicate"]
+    },
+    {
+      "step_id": "s6",
+      "parent_id": "s5",
+      "name": "Merge Unpruned Context & Reason",
+      "kind": "llm",
+      "status": "warning",
+      "start_ms": 2950,
+      "duration_ms": 1680,
+      "model": "gpt-4o",
+      "tokens_in": 8620,
+      "tokens_out": 460,
+      "tokens_cached": 200,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "prompt_summary": "Accumulated history + 34 un-deduplicated KB chunks from s2/s4/s5"
+      },
+      "output": {
+        "diagnosis": "IdP metadata XML still references expired X.509 thumbprint."
+      },
+      "tags": ["bloat", "reasoning"]
+    },
+    {
+      "step_id": "s7",
+      "parent_id": "s6",
+      "name": "Lookup Recent Ticket History",
+      "kind": "tool",
+      "status": "ok",
+      "start_ms": 4650,
+      "duration_ms": 290,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "ticket_lookup",
+      "hitl_approved": false,
+      "input": {
+        "tenant_id": "tenant_demo_acme",
+        "limit": 3
+      },
+      "output": {
+        "tickets": ["TK-4021", "TK-4088"]
+      },
+      "tags": ["tool", "crm"]
+    },
+    {
+      "step_id": "s8",
+      "parent_id": "s7",
+      "name": "Generate Final Resolution Playbook",
+      "kind": "llm",
+      "status": "warning",
+      "start_ms": 4960,
+      "duration_ms": 1820,
+      "model": "gpt-4o",
+      "tokens_in": 9480,
+      "tokens_out": 620,
+      "tokens_cached": 200,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "prompt_summary": "Full unpruned prompt + duplicate RAG chunks + ticket JSON"
+      },
+      "output": {
+        "resolution": "Upload staged secondary SAML certificate, switch primary slot, and clear IdP cache."
+      },
+      "tags": ["bloat", "final"]
+    },
+    {
+      "step_id": "s9",
+      "parent_id": "s8",
+      "name": "Output Tone & Policy Check",
+      "kind": "guardrail",
+      "status": "ok",
+      "start_ms": 6800,
+      "duration_ms": 95,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "checks": ["pii_redaction", "policy_compliance"]
+      },
+      "output": {
+        "passed": true
+      },
+      "tags": ["guardrail"]
+    }
+  ]
+}

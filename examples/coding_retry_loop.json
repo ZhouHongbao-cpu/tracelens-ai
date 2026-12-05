@@ -1,0 +1,280 @@
+{
+  "schema_version": "tracelens/v1",
+  "trace_id": "tr_coding_loop_002",
+  "title": "Coding Agent — Infinite Tool Retry Loop",
+  "category": "reliability-debugging",
+  "summary": "Autonomous repository repair agent gets trapped in four consecutive failing test executions and repeated patch attempts, exceeding max_steps and spiking Claude Sonnet 4 spend.",
+  "agent_name": "repo-autofix-agent",
+  "default_model": "claude-sonnet-4",
+  "started_at": "2026-12-05T09:25:00Z",
+  "policy": {
+    "max_steps": 9,
+    "max_step_tokens": 6000,
+    "max_total_cost_usd": 0.09,
+    "max_consecutive_same_tool": 3,
+    "allowed_tools": [
+      "read_file",
+      "patch_file",
+      "run_unit_tests"
+    ],
+    "require_hitl_tools": [],
+    "block_pii_in_tool_args": true
+  },
+  "steps": [
+    {
+      "step_id": "s1",
+      "parent_id": null,
+      "name": "Plan Bugfix Strategy",
+      "kind": "llm",
+      "status": "ok",
+      "start_ms": 0,
+      "duration_ms": 740,
+      "model": "claude-sonnet-4",
+      "tokens_in": 1850,
+      "tokens_out": 320,
+      "tokens_cached": 400,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "issue": "Fix timezone offset parsing in billing_cycle.py"
+      },
+      "output": {
+        "plan": ["Inspect billing_cycle.py", "Apply patch", "Run pytest"]
+      },
+      "tags": ["planner"]
+    },
+    {
+      "step_id": "s2",
+      "parent_id": "s1",
+      "name": "Read billing_cycle.py",
+      "kind": "tool",
+      "status": "ok",
+      "start_ms": 760,
+      "duration_ms": 180,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "read_file",
+      "hitl_approved": false,
+      "input": {
+        "path": "src/billing_cycle.py"
+      },
+      "output": {
+        "lines": 142
+      },
+      "tags": ["fs"]
+    },
+    {
+      "step_id": "s3",
+      "parent_id": "s2",
+      "name": "Draft Patch Attempt #1",
+      "kind": "llm",
+      "status": "ok",
+      "start_ms": 960,
+      "duration_ms": 980,
+      "model": "claude-sonnet-4",
+      "tokens_in": 3100,
+      "tokens_out": 480,
+      "tokens_cached": 600,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "target_file": "src/billing_cycle.py"
+      },
+      "output": {
+        "diff_lines": 14
+      },
+      "tags": ["codegen"]
+    },
+    {
+      "step_id": "s4",
+      "parent_id": "s3",
+      "name": "Apply Patch #1",
+      "kind": "tool",
+      "status": "ok",
+      "start_ms": 1960,
+      "duration_ms": 210,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "patch_file",
+      "hitl_approved": false,
+      "input": {
+        "path": "src/billing_cycle.py",
+        "hunk": "utc_offset_v1"
+      },
+      "output": {
+        "applied": true
+      },
+      "tags": ["patch"]
+    },
+    {
+      "step_id": "s5",
+      "parent_id": "s4",
+      "name": "Run Unit Tests (Attempt #1)",
+      "kind": "tool",
+      "status": "error",
+      "start_ms": 2190,
+      "duration_ms": 1150,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "run_unit_tests",
+      "hitl_approved": false,
+      "input": {
+        "suite": "tests/test_billing_cycle.py"
+      },
+      "output": {
+        "passed": 11,
+        "failed": 2,
+        "error": "AssertionError: naive datetime rejected"
+      },
+      "tags": ["test", "failed"]
+    },
+    {
+      "step_id": "s6",
+      "parent_id": "s5",
+      "name": "Retry Unit Tests (Attempt #2)",
+      "kind": "retry",
+      "status": "error",
+      "start_ms": 3360,
+      "duration_ms": 1180,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "run_unit_tests",
+      "hitl_approved": false,
+      "input": {
+        "suite": "tests/test_billing_cycle.py",
+        "flags": ["-k", "timezone"]
+      },
+      "output": {
+        "passed": 0,
+        "failed": 2,
+        "error": "AssertionError: naive datetime rejected"
+      },
+      "tags": ["retry", "loop"]
+    },
+    {
+      "step_id": "s7",
+      "parent_id": "s6",
+      "name": "Retry Unit Tests (Attempt #3)",
+      "kind": "retry",
+      "status": "error",
+      "start_ms": 4560,
+      "duration_ms": 1210,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "run_unit_tests",
+      "hitl_approved": false,
+      "input": {
+        "suite": "tests/test_billing_cycle.py",
+        "flags": ["-vv"]
+      },
+      "output": {
+        "passed": 0,
+        "failed": 2,
+        "error": "AssertionError: naive datetime rejected"
+      },
+      "tags": ["retry", "loop"]
+    },
+    {
+      "step_id": "s8",
+      "parent_id": "s7",
+      "name": "Retry Unit Tests (Attempt #4)",
+      "kind": "retry",
+      "status": "error",
+      "start_ms": 5790,
+      "duration_ms": 1190,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "run_unit_tests",
+      "hitl_approved": false,
+      "input": {
+        "suite": "tests/test_billing_cycle.py",
+        "flags": ["--tb=short"]
+      },
+      "output": {
+        "passed": 0,
+        "failed": 2,
+        "error": "AssertionError: naive datetime rejected"
+      },
+      "tags": ["retry", "loop"]
+    },
+    {
+      "step_id": "s9",
+      "parent_id": "s8",
+      "name": "Re-analyze Test Traceback",
+      "kind": "llm",
+      "status": "warning",
+      "start_ms": 7000,
+      "duration_ms": 1240,
+      "model": "claude-sonnet-4",
+      "tokens_in": 5600,
+      "tokens_out": 610,
+      "tokens_cached": 600,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "tracebacks": "4 repeated pytest outputs appended"
+      },
+      "output": {
+        "decision": "Apply second patch using datetime.timezone.utc"
+      },
+      "tags": ["recovery"]
+    },
+    {
+      "step_id": "s10",
+      "parent_id": "s9",
+      "name": "Apply Patch #2",
+      "kind": "tool",
+      "status": "ok",
+      "start_ms": 8260,
+      "duration_ms": 200,
+      "model": null,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "tokens_cached": 0,
+      "tool_name": "patch_file",
+      "hitl_approved": false,
+      "input": {
+        "path": "src/billing_cycle.py",
+        "hunk": "utc_offset_v2"
+      },
+      "output": {
+        "applied": true
+      },
+      "tags": ["patch"]
+    },
+    {
+      "step_id": "s11",
+      "parent_id": "s10",
+      "name": "Summarize Repair Outcome",
+      "kind": "llm",
+      "status": "warning",
+      "start_ms": 8480,
+      "duration_ms": 880,
+      "model": "claude-sonnet-4",
+      "tokens_in": 5950,
+      "tokens_out": 420,
+      "tokens_cached": 600,
+      "tool_name": null,
+      "hitl_approved": false,
+      "input": {
+        "status": "Patch v2 written after step budget overrun"
+      },
+      "output": {
+        "summary": "Updated timezone normalization; manual verification recommended."
+      },
+      "tags": ["final", "over-budget"]
+    }
+  ]
+}
